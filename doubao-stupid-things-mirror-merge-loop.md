@@ -26,3 +26,33 @@
 - 被追问同一问题时，先检查自己是不是答偏了；禁止把上一轮的清单换措辞再发一遍。
 - 不要用「没法压到最少」当结论挡箭牌；先穷尽适配层、单点 hook、flavor / 资源 overlay、测试保护等手段，再谈约束。
 - 用户只问一个子功能（例如镜像）时，不要把其他特性（封面回退、弹窗、打包）混进来凑篇幅。
+
+## 原本该给出的收束方案（附录）
+
+目标：镜像 HTML 差异修正全部保留，但把上游改动压到「1 个 fork 新文件 + 1 个整块 + 若干单行钩子」。
+
+新增 1 个 fork 自己的文件 `MirrorCompat.kt`（`com.hippo.ehviewer.fork`），把镜像逻辑全部收进去：endpoint 存取（独立 SharedPreferences，不改 `Settings.kt`）、`/endpoint` 拉取与健康检查（合并原 `EndpointUpdater`）、URL 归一化（相对/协议相对/换 host）、thumb URL 归一化、torrent URL 归一化、登录页输入框动态注入、启动 bootstrap。
+
+上游文件只留这些点：
+
+| 上游文件 | 改法 | 作用 |
+|---|---|---|
+| EhUrl.kt | 唯一整块改：域名及派生 URL 由 `const` 变 getter（约 50–80 行） | 运行时 endpoint |
+| GalleryDetailUrlParser.kt | 1 行：host 放宽为 `(?:(?:https?:)?//[^/]+)?/...` | 镜像返回的相对 `/g/...` |
+| GalleryPageUrlParser.kt | 1 行：同上 | 相对 `/s/...` |
+| GalleryListUrlParser.kt | 1 行：host 判定改为调 `MirrorCompat.isGalleryHost()` | 镜像搜索链接 |
+| EhRequestBuilder.kt | 1 行：`ChromeRequestBuilder(MirrorCompat.resolveUrl(url))` | 统一解决 torrent/archive 相对地址，`EhEngine.kt` 两处补全可删 |
+| EhCacheKeyFactory.kt | 1 行：`val String.thumbUrl get() = MirrorCompat.thumbUrl(this)` | 封面域名归一化，实现和测试搬进 fork 文件 |
+| TorrentParser.kt（或 torrent 列表返回处） | 1 行：解析出的 url 过 `MirrorCompat.torrentUrl()` | url 解析阶段即绝对化，`GalleryDetailScene.kt` 上游下载逻辑原样可用（自带 Cookie） |
+| SignInScene.kt（可选） | 1 行：`MirrorCompat.bindSignIn(view)` 动态插入输入框 | 保留登录页入口；若把入口改到设置页可 0 改动（flavor 资源挂 fork Preference 项） |
+
+可完全回退/搬走、不再碰的上游文件：
+
+- `EhCookieStore.kt`：回退。`sTipsCookie` 的 domain 字段不参与发出去的 Cookie 头（只有 name=value），`checkTips` 读的是 `EhUrl.DOMAIN_E` 实时值；加单测验证换 endpoint 后 `nw=1` 仍带即可。
+- `Settings.kt`：0，proxy 字段搬进 `MirrorPrefs`。
+- `EhEngine.kt`：0，相对地址由 `EhRequestBuilder` 统一处理。
+- `GalleryDetailScene.kt`：0，torrent URL 在解析阶段归一化；调试日志和原始异常文案删掉。
+- `EhApplication.kt`：0，在 `EhUrl` 初始化时调 `MirrorCompat.bootstrap()`。
+- `scene_login.xml`、`strings×5`、`arrays.xml`、`about_settings.xml`、`shortcuts.xml`、README/docs、`ChromeRequestBuilder.kt`：非 HTML 必需，放 flavor overlay / 新建 `strings_fork.xml` / `FORK.md` 或直接不要。
+
+最终数量：上游被改文件由 13+ 个、约 400 行降到 **7–8 个**，其中 6 个是 1 行钩子，只有 `EhUrl.kt` 是整块；冲突面只剩 EhUrl（偶尔）和若干单行。若把 3 个 parser 的 host 放宽提 PR 给上游并被收，合入后上游只碰 4 个文件：`EhUrl.kt`、`EhRequestBuilder.kt`、`EhCacheKeyFactory.kt`、`TorrentParser.kt`。再少到 1–2 个文件只能排除上游源文件放整文件副本，不建议。
