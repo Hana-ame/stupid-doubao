@@ -54,6 +54,12 @@
 - 构建：`VITE_BACKEND_WS_URL=/ws npm run build` → `dist/assets/index-CHvuozkb.js`（`PiAgentBlock-Dp3fJsde.js`），`atlas-latest-native` active。
 - 测试房间清理：`probe-http-btn` 等探针已删，32 节点 / 30 边，rev 136。
 
+## Gemini 导入 GitHub 复核
+
+- 在 d27 远程 Edge 的目标 Gemini 会话（`https://gemini.google.com/app/a946cb2ed4d11231`）用右键“一键导入 GitHub 链接”+ 原生弹框“导入”重新导入仓库最新 main。
+- Gemini 回复：导入包根目录 `atlas-hybrid-canvas-ec1857d00daf1a2a71469016538bda3021542716`（共 636 条目），确认包含 ec1857d（及此前 690c5b8）对 `src/core/net/piMuxStream.ts`、`src/card-engine/blocks/integrations/PiAgentBlock.tsx`、`tests/piMuxStream.test.ts` 全部改动；未发现竞态或重放回归，明确结论“通过，无新增阻塞缺陷”。
+- Gemini 基于导入包实测：`npm run typecheck` 通过；`npm run arch:check` 205 modules / 0 violations / 0 runtime cycles / 0 total cycles / 0 hubs；`npx tsx --test tests/piMuxStream.test.ts tests/hooksBehavior.test.ts` 11 / 11 通过。
+
 ## 教训
 
 - 真实集成不能只看“调用成功/有返回”；要核对原始会话输出与 UI 显示是否一致，并做刷新/重开页面检查 SSE 重放与重连风暴。
