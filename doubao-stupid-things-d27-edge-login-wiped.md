@@ -27,3 +27,9 @@
 - 未确认默认配置完整前，不删除任何自建副本、临时文件或 junction；先只读列出、报告，再等用户确认。
 
 （本笔记先按用户要求记录事实；恢复核对结果待补。）
+
+## 00:59 只读核对补充
+
+- `C:\Users\Lumin\AppData\Local\Microsoft\Edge\User Data\Default` 目录仍在（约 3.55 GB）：`Bookmarks` 79 KB、`History` 94 MB、`Login Data` 589,824 字节（`logins` 表 447 条已保存登录，其中 Google 3 条、GitHub 4 条）都在，说明 profile 目录、书签、历史、保存的密码本身没有丢。
+- 丢的是站点 Cookie / 登录态：`Default\Network\Cookies` 文件 1.93 MB 但 `cookies` 表仅剩 38 条，Google/GitHub 等登录会话 Cookie（`__Secure-1PSID`、`SAPISID` 等）为 0；此前 00:46 查该表也只有 16 条。没有可恢复的原始 Cookie 备份，已删的 `EdgeCDPProfile` 副本里也只有同样已丢失的 16 条。
+- 结论：我无法恢复被清掉的站点登录态；保存的密码和书签/历史仍在。当前已停掉本地 SSH 隧道、d27 无残留 Edge 进程、无残留计划任务。
